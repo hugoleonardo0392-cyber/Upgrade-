@@ -1,0 +1,189 @@
+-- Script de Painel de Admin para Roblox (Versão RayFile)
+-- Recursos: Voar, Imortalidade, Lista de Jogadores com Reset Automático, Banir de Verdade, Kill de Verdade
+-- Este script assume que você é o criador do jogo ou tem permissões de admin. Coloque isso em um Script no ServerScriptService.
+-- Para o GUI, use um ScreenGui no StarterGui.
+
+local Admins = { -- Adicione seus UserIDs de admins aqui
+    123456789, -- Seu UserID
+}
+
+local function IsAdmin(player)
+    for _, adminId in ipairs(Admins) do
+        if player.UserId == adminId then
+            return true
+        end
+    end
+    return false
+end
+
+-- Função para Voar
+local function ToggleFly(player)
+    local character = player.Character
+    if not character then return end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+    
+    if humanoid:FindFirstChild("FlyScript") then
+        humanoid.FlyScript:Destroy()
+        return
+    end
+    
+    local flyScript = Instance.new("Script", humanoid)
+    flyScript.Name = "FlyScript"
+    flyScript.Source = [[
+        local player = game.Players.LocalPlayer
+        local mouse = player:GetMouse()
+        local humanoid = player.Character.Humanoid
+        local speed = 50
+        local bodyGyro = Instance.new("BodyGyro", humanoid.RootPart)
+        local bodyVelocity = Instance.new("BodyVelocity", humanoid.RootPart)
+        bodyGyro.P = 9e4
+        bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+        bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+        
+        humanoid.PlatformStand = true
+        
+        mouse.KeyDown:Connect(function(key)
+            if key == "w" then
+                bodyVelocity.Velocity = humanoid.RootPart.CFrame.LookVector * speed
+            elseif key == "s" then
+                bodyVelocity.Velocity = -humanoid.RootPart.CFrame.LookVector * speed
+            elseif key == "a" then
+                bodyVelocity.Velocity = -humanoid.RootPart.CFrame.RightVector * speed
+            elseif key == "d" then
+                bodyVelocity.Velocity = humanoid.RootPart.CFrame.RightVector * speed
+            end
+        end)
+        
+        mouse.KeyUp:Connect(function(key)
+            if key == "w" or key == "s" or key == "a" or key == "d" then
+                bodyVelocity.Velocity = Vector3.new(0,0,0)
+            end
+        end)
+        
+        while true do
+            bodyGyro.CFrame = CFrame.new(humanoid.RootPart.Position, mouse.Hit.p)
+            wait()
+        end
+    ]]
+end
+
+-- Função para Imortalidade (God Mode)
+local function ToggleGod(player)
+    local character = player.Character
+    if not character then return end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+    
+    if humanoid.MaxHealth == math.huge then
+        humanoid.MaxHealth = 100
+        humanoid.Health = 100
+        return
+    end
+    
+    humanoid.MaxHealth = math.huge
+    humanoid.Health = math.huge
+end
+
+-- Função para Banir de Verdade (Kick com mensagem)
+local function BanPlayer(admin, targetName)
+    local target = game.Players:FindFirstChild(targetName)
+    if target then
+        target:Kick("Você foi banido permanentemente pelo admin.")
+    end
+end
+
+-- Função para Kill de Verdade
+local function KillPlayer(admin, targetName)
+    local target = game.Players:FindFirstChild(targetName)
+    if target and target.Character then
+        local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid.Health = 0
+        end
+    end
+end
+
+-- Criação do GUI do Painel de Admin
+game.Players.PlayerAdded:Connect(function(player)
+    if IsAdmin(player) then
+        local screenGui = Instance.new("ScreenGui", player.PlayerGui)
+        screenGui.Name = "AdminPanel"
+        
+        local frame = Instance.new("Frame", screenGui)
+        frame.Size = UDim2.new(0.3, 0, 0.5, 0)
+        frame.Position = UDim2.new(0.35, 0, 0.25, 0)
+        frame.BackgroundColor3 = Color3.new(0.2, 0.2, 0.2)
+        
+        local title = Instance.new("TextLabel", frame)
+        title.Text = "Painel de Admin - Versão RayFile"
+        title.Size = UDim2.new(1, 0, 0.1, 0)
+        title.BackgroundColor3 = Color3.new(0, 0, 0)
+        title.TextColor3 = Color3.new(1, 1, 1)
+        
+        -- Botão Voar
+        local flyButton = Instance.new("TextButton", frame)
+        flyButton.Text = "Toggle Voar"
+        flyButton.Size = UDim2.new(1, 0, 0.1, 0)
+        flyButton.Position = UDim2.new(0, 0, 0.1, 0)
+        flyButton.MouseButton1Click:Connect(function()
+            ToggleFly(player)
+        end)
+        
+        -- Botão Imortalidade
+        local godButton = Instance.new("TextButton", frame)
+        godButton.Text = "Toggle Imortalidade"
+        godButton.Size = UDim2.new(1, 0, 0.1, 0)
+        godButton.Position = UDim2.new(0, 0, 0.2, 0)
+        godButton.MouseButton1Click:Connect(function()
+            ToggleGod(player)
+        end)
+        
+        -- Lista de Jogadores com Update Automático
+        local playerListFrame = Instance.new("ScrollingFrame", frame)
+        playerListFrame.Size = UDim2.new(1, 0, 0.4, 0)
+        playerListFrame.Position = UDim2.new(0, 0, 0.3, 0)
+        
+        local function UpdatePlayerList()
+            for _, child in ipairs(playerListFrame:GetChildren()) do
+                if child:IsA("TextLabel") then
+                    child:Destroy()
+                end
+            end
+            local y = 0
+            for _, p in ipairs(game.Players:GetPlayers()) do
+                local label = Instance.new("TextLabel", playerListFrame)
+                label.Text = p.Name
+                label.Size = UDim2.new(1, 0, 0, 20)
+                label.Position = UDim2.new(0, 0, 0, y)
+                y = y + 20
+            end
+        end
+        
+        UpdatePlayerList()
+        game.Players.PlayerAdded:Connect(UpdatePlayerList)
+        game.Players.PlayerRemoving:Connect(UpdatePlayerList)
+        
+        -- Campo para Target e Botões Ban/Kill
+        local targetText = Instance.new("TextBox", frame)
+        targetText.PlaceholderText = "Nome do Jogador"
+        targetText.Size = UDim2.new(1, 0, 0.1, 0)
+        targetText.Position = UDim2.new(0, 0, 0.7, 0)
+        
+        local banButton = Instance.new("TextButton", frame)
+        banButton.Text = "Banir"
+        banButton.Size = UDim2.new(0.5, 0, 0.1, 0)
+        banButton.Position = UDim2.new(0, 0, 0.8, 0)
+        banButton.MouseButton1Click:Connect(function()
+            BanPlayer(player, targetText.Text)
+        end)
+        
+        local killButton = Instance.new("TextButton", frame)
+        killButton.Text = "Kill"
+        killButton.Size = UDim2.new(0.5, 0, 0.1, 0)
+        killButton.Position = UDim2.new(0.5, 0, 0.8, 0)
+        killButton.MouseButton1Click:Connect(function()
+            KillPlayer(player, targetText.Text)
+        end)
+    end
+end)
